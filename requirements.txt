@@ -1,0 +1,10 @@
+flask
+flask-cors
+gunicorn
+requests
+aiohttp
+httpx
+firebase-admin
+pycryptodome
+protobuf
+python-dotenv
