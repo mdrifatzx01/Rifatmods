@@ -2477,10 +2477,10 @@ async def api_logs_clear(request):
 
 async def api_create_team(request):
     try:
-    _req_user = _get_current_user(request) or "default_user"
-    _req_user = _get_current_user(request)
-    if not _req_user:
-        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
+        _req_user = _get_current_user(request) or "default_user"
+        _req_user = _get_current_user(request)
+        if not _req_user:
+            return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
         body = await request.json()
         region = str(body.get("region", "BD")).upper()
         clan_id = str(body.get("clan_id", "")).strip() or "3101807266"
