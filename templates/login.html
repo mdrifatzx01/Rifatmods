@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>PRIME GLORY — Sign In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<script>
+(function(){
+    try{
+        var t = localStorage.getItem('jxe_theme');
+        if(t === 'dark' || t === 'light'){
+            document.documentElement.setAttribute('data-theme', t);
+        }
+    }catch(e){}
+})();
+</script>
+<style>
+:root,
+html[data-theme="light"]{
+    --bg: #f6f8fc;
+    --mesh-1: rgba(0, 122, 255, 0.14);
+    --mesh-2: rgba(56, 189, 248, 0.12);
+    --mesh-3: rgba(99, 102, 241, 0.08);
+    --glass: rgba(255, 255, 255, 0.80);
+    --glass-border: rgba(255, 255, 255, 0.96);
+    --glass-inner: rgba(255, 255, 255, 1);
+    --fill: rgba(255, 255, 255, 0.72);
+    --fill-track: rgba(15, 23, 42, 0.045);
+    --line: rgba(15, 23, 42, 0.08);
+    --ink: #0f172a;
+    --sub: #64748b;
+    --blue: #007aff;
+    --blue-soft: rgba(0, 122, 255, 0.11);
+    --red: #dc2626;
+    --shadow: 0 20px 50px rgba(15, 23, 42, 0.07);
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="dark"]{
+    --bg: #06080e;
+    --mesh-1: rgba(10, 132, 255, 0.20);
+    --mesh-2: rgba(56, 189, 248, 0.10);
+    --mesh-3: rgba(94, 92, 230, 0.12);
+    --glass: rgba(20, 23, 32, 0.68);
+    --glass-border: rgba(255, 255, 255, 0.13);
+    --glass-inner: rgba(255, 255, 255, 0.08);
+    --fill: rgba(255, 255, 255, 0.06);
+    --fill-track: rgba(255, 255, 255, 0.05);
+    --line: rgba(255, 255, 255, 0.10);
+    --ink: #f8fafc;
+    --sub: #94a3b8;
+    --blue: #0a84ff;
+    --blue-soft: rgba(10, 132, 255, 0.18);
+    --red: #ff453a;
+    --shadow: 0 24px 60px rgba(0, 0, 0, 0.50);
+}
+
+*, *::before, *::after{
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html, body{
+    min-height: 100dvh;
+    background-color: var(--bg);
+    background-image:
+        radial-gradient(circle at 16% 12%, var(--mesh-1) 0%, transparent 42%),
+        radial-gradient(circle at 86% 18%, var(--mesh-3) 0%, transparent 38%),
+        radial-gradient(circle at 80% 88%, var(--mesh-2) 0%, transparent 44%);
+    background-attachment: fixed;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+body{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+}
+
+button, input{
+    font: inherit;
+}
+
+@keyframes glassPop{
+    from{ opacity: 0; transform: translateY(10px) scale(0.985); }
+    to{ opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes fieldSlide{
+    from{ opacity: 0; transform: translateY(-6px); }
+    to{ opacity: 1; transform: translateY(0); }
+}
+
+.card{
+    width: 100%;
+    max-width: 348px;
+    padding: 22px 19px 18px;
+    border-radius: 24px;
+    background: var(--glass);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow), inset 0 1px 0 var(--glass-inner);
+    animation: glassPop 0.38s var(--ease) both;
+}
+
+/* Header */
+.header-row{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.logo-row{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.logo-box{
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    overflow: hidden;
+    background: var(--fill);
+    border: 1px solid var(--line);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    flex-shrink: 0;
+}
+
+.logo-box img{
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.brand-name{
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    line-height: 1.2;
+}
+
+.brand-sub{
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--sub);
+    margin-top: 1px;
+}
+
+.theme-btn{
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--fill);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    transition: transform 0.16s var(--ease), background 0.2s ease;
+    flex-shrink: 0;
+}
+
+.theme-btn:active{ transform: scale(0.94); }
+html[data-theme="light"] .theme-btn .mode-light{ display: none; }
+html[data-theme="light"] .theme-btn .mode-dark{ display: inline-flex; align-items: center; gap: 5px; }
+html[data-theme="dark"] .theme-btn .mode-light{ display: inline-flex; align-items: center; gap: 5px; }
+html[data-theme="dark"] .theme-btn .mode-dark{ display: none; }
+
+/* Sliding iOS Segmented Tabs */
+.tabs{
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--fill-track);
+    border: 1px solid var(--line);
+    margin-bottom: 14px;
+}
+
+.tab-indicator{
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: calc(50% - 3px);
+    height: calc(100% - 6px);
+    border-radius: 9px;
+    background: var(--fill);
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+    transition: transform 0.26s var(--ease);
+    pointer-events: none;
+}
+
+.tabs.is-signup .tab-indicator{
+    transform: translateX(100%);
+}
+
+.tab{
+    position: relative;
+    z-index: 1;
+    height: 32px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--sub);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.tab.active{
+    color: var(--ink);
+}
+
+/* Slim Glass Fields */
+.field{
+    position: relative;
+    margin-bottom: 8px;
+}
+
+.field .field-ico{
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--sub);
+    font-size: 12px;
+    pointer-events: none;
+}
+
+.field input{
+    width: 100%;
+    height: 40px;
+    padding: 0 36px 0 34px;
+    border-radius: 11px;
+    border: 1px solid var(--line);
+    background: var(--fill);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.field input::placeholder{
+    color: var(--sub);
+    font-weight: 400;
+}
+
+.field input:focus{
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px var(--blue-soft);
+}
+
+.eye-btn{
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--sub);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    transition: color 0.15s ease;
+}
+
+.eye-btn:hover{ color: var(--ink); }
+
+.signup-only{
+    display: none;
+    animation: fieldSlide 0.24s var(--ease) both;
+}
+
+.err{
+    min-height: 15px;
+    text-align: center;
+    margin: 5px 0 2px;
+    color: var(--red);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* Primary Button */
+.btn{
+    width: 100%;
+    height: 41px;
+    margin-top: 6px;
+    border: 0;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #ffffff;
+    background: var(--blue);
+    box-shadow: 0 6px 18px rgba(0, 122, 255, 0.26);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: transform 0.16s var(--ease), filter 0.18s ease;
+}
+
+.btn:hover{ filter: brightness(1.06); }
+.btn:active{ transform: scale(0.98); }
+
+.foot{
+    margin-top: 15px;
+    padding-top: 11px;
+    border-top: 1px solid var(--line);
+    text-align: center;
+    color: var(--sub);
+    font-size: 9.5px;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    font-weight: 600;
+}
+</style>
+</head>
+<body>
+<div class="card">
+    <div class="header-row">
+        <div class="logo-row">
+            <div class="logo-box"><img src="../assets/guild-emblem.png" alt=""></div>
+            <div>
+                <div class="brand-name">PRIME GLORY</div>
+                <div class="brand-sub" id="brandSub">Bot Control Panel</div>
+            </div>
+        </div>
+        <button type="button" class="theme-btn" id="themeBtn" onclick="toggleTheme()" aria-label="Toggle Theme">
+            <span class="mode-dark"><i class="fa-regular fa-moon"></i> Dark</span>
+            <span class="mode-light"><i class="fa-regular fa-sun"></i> Light</span>
+        </button>
+    </div>
+
+    <div class="tabs" id="tabsWrap">
+        <div class="tab-indicator"></div>
+        <button type="button" class="tab active" onclick="switchTab('login',this)">Login</button>
+        <button type="button" class="tab" onclick="switchTab('register',this)">Sign Up</button>
+    </div>
+
+    <form onsubmit="submitForm(event)">
+        <div class="field signup-only" id="name-field">
+            <i class="fa-regular fa-id-card field-ico"></i>
+            <input id="fullname" type="text" placeholder="Full Name" autocomplete="name">
+        </div>
+
+        <div class="field signup-only" id="email-field">
+            <i class="fa-regular fa-envelope field-ico"></i>
+            <input id="email" type="email" placeholder="Email Address" autocomplete="email">
+        </div>
+
+        <div class="field">
+            <i class="fa-solid fa-user field-ico"></i>
+            <input id="username" type="text" placeholder="Username" autocomplete="off" required>
+        </div>
+
+        <div class="field">
+            <i class="fa-solid fa-lock field-ico"></i>
+            <input id="password" type="password" placeholder="Password" autocomplete="off" required>
+            <button type="button" class="eye-btn" onclick="togglePass('password', this)" aria-label="Show password">
+                <i class="fa-regular fa-eye"></i>
+            </button>
+        </div>
+
+        <div class="field signup-only" id="confirm-field">
+            <i class="fa-solid fa-shield-halved field-ico"></i>
+            <input id="confirm" type="password" placeholder="Confirm Password" autocomplete="off">
+            <button type="button" class="eye-btn" onclick="togglePass('confirm', this)" aria-label="Show confirm password">
+                <i class="fa-regular fa-eye"></i>
+            </button>
+        </div>
+
+        <div class="field signup-only" id="referral-field">
+            <i class="fa-solid fa-ticket field-ico"></i>
+            <input id="referral" type="text" placeholder="Referral Code (Optional)" autocomplete="off">
+        </div>
+
+        <div id="err" class="err"></div>
+
+        <button class="btn" type="submit" id="submit-btn">
+            <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+    </form>
+
+    <div class="foot">PRIM BR RANK GLORY SYSTEM</div>
+</div>
+
+<script>
+let mode = "login";
+
+function toggleTheme(){
+    const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    const next = current === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try{ localStorage.setItem("jxe_theme", next); }catch(e){}
+}
+
+function togglePass(inputId, btn){
+    const inp = document.getElementById(inputId);
+    const ico = btn.querySelector("i");
+    if(!inp) return;
+    const isHidden = inp.type === "password";
+    inp.type = isHidden ? "text" : "password";
+    if(ico){
+        ico.className = isHidden ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
+    }
+}
+
+function switchTab(m, btn){
+    mode = m;
+    const isReg = m === "register";
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    btn.classList.add("active");
+
+    const tabsWrap = document.getElementById("tabsWrap");
+    if(tabsWrap){
+        tabsWrap.classList.toggle("is-signup", isReg);
+    }
+
+    document.getElementById("brandSub").innerText = isReg
+        ? "Create New Account"
+        : "Bot Control Panel";
+
+    document.getElementById("submit-btn").innerHTML = isReg
+        ? '<i class="fa-solid fa-user-plus"></i> Create Account'
+        : '<i class="fa-solid fa-right-to-bracket"></i> Sign In';
+
+    document.querySelectorAll(".signup-only").forEach(el => {
+        el.style.display = isReg ? "block" : "none";
+    });
+
+    document.getElementById("fullname").required = isReg;
+    document.getElementById("email").required = isReg;
+    document.getElementById("confirm").required = isReg;
+
+    if(!isReg){
+        document.getElementById("fullname").value = "";
+        document.getElementById("email").value = "";
+        document.getElementById("confirm").value = "";
+        document.getElementById("referral").value = "";
+    }
+    document.getElementById("err").innerText = "";
+}
+
+async function submitForm(e){
+    e.preventDefault();
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+    const err = document.getElementById("err");
+    err.innerText = "";
+
+    let payload = { username, password };
+
+    if(mode === "register"){
+        const name = document.getElementById("fullname").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const confirm = document.getElementById("confirm").value;
+        const referral_code = document.getElementById("referral").value.trim();
+
+        if(!name || !email){
+            err.innerText = "Please enter your name and email.";
+            return;
+        }
+        if(password !== confirm){
+            err.innerText = "Passwords do not match!";
+            return;
+        }
+        payload = { name, email, username, password, referral_code };
+    }
+
+    try{
+        const r = await fetch("/api/auth/" + mode, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(payload)
+        });
+        const d = await r.json();
+        if(d.ok){
+            if(mode === "register"){
+                const r2 = await fetch("/api/auth/login", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({ username, password })
+                });
+                const d2 = await r2.json();
+                if(d2.ok){ location.href = "/dashboard"; return; }
+            } else {
+                location.href = "/dashboard"; return;
+            }
+        }
+        err.innerText = d.error || "Failed";
+    }catch(ex){
+        err.innerText = "Network error";
+    }
+}
+</script>
+</body>
+</html>
