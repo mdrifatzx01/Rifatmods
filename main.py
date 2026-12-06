@@ -64,6 +64,7 @@ from guest_generator import AccountGenerator, build_login_and_data_payloads
 
 # ==================== CONFIGURATION ====================
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = CURRENT_DIR  # Compatibility alias used by the login/user system
 WEB_HOST = "0.0.0.0"
 WEB_PORT = 20000
 RELEASE_VERSION = "OB55"
@@ -2411,11 +2412,19 @@ async def serve_dashboard(request):
 
 
 async def serve_login(request):
-    path = os.path.join(TEMPLATES_DIR, "login.html")
-    if os.path.exists(path):
-        with open(path, "r", encoding="utf-8") as f:
-            return aiohttp.web.Response(text=f.read(), content_type="text/html")
-    return aiohttp.web.Response(text="<h1>ZX24 GLORY LOGIN</h1><p>login.html not found</p>", content_type="text/html")
+    # The login portal is embedded in main.py; do not depend on templates/login.html.
+    # After successful login, send the user to the main page.
+    if _get_current_user(request):
+        return await serve_index(request)
+    portal = globals().get("_LOGIN_PORTAL_HTML", "")
+    if portal:
+        return aiohttp.web.Response(text=portal, content_type="text/html")
+    # Last-resort fallback if the embedded portal was removed accidentally.
+    return aiohttp.web.Response(
+        text="<h1>ZX24 GLORY LOGIN</h1><p>Embedded login page is unavailable.</p>",
+        content_type="text/html",
+        status=500,
+    )
 
 
 async def serve_admin(request):
@@ -2477,7 +2486,6 @@ async def api_logs_clear(request):
 
 async def api_create_team(request):
     try:
-        _req_user = _get_current_user(request) or "default_user"
         _req_user = _get_current_user(request)
         if not _req_user:
             return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
