@@ -64,8 +64,9 @@ from guest_generator import AccountGenerator, build_login_and_data_payloads
 
 # ==================== CONFIGURATION ====================
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = CURRENT_DIR
 WEB_HOST = "0.0.0.0"
-WEB_PORT = 20000
+WEB_PORT = int(os.environ.get("SERVER_PORT") or os.environ.get("PORT") or 25754)
 RELEASE_VERSION = "OB55"
 
 ACCOUNTS_FILE = os.path.join(CURRENT_DIR, "accounts.json")
@@ -77,10 +78,14 @@ USERS_FILE = os.path.join(CURRENT_DIR, "users.json")
 COUPONS_FILE = os.path.join(CURRENT_DIR, "coupons.json")
 NOTICES_FILE = os.path.join(CURRENT_DIR, "notices.json")
 TEAMS_DIR = os.path.join(CURRENT_DIR, "teams")
+ACCOUNTS_DIR = os.path.join(CURRENT_DIR, "accounts_data")
+CACHE_DIR = os.path.join(CURRENT_DIR, "cache")
 TEMPLATES_DIR = os.path.join(CURRENT_DIR, "templates")
 ASSETS_DIR = os.path.join(CURRENT_DIR, "assets")
 
 os.makedirs(TEAMS_DIR, exist_ok=True)
+os.makedirs(ACCOUNTS_DIR, exist_ok=True)
+os.makedirs(CACHE_DIR, exist_ok=True)
 os.makedirs(TEMPLATES_DIR, exist_ok=True)
 os.makedirs(ASSETS_DIR, exist_ok=True)
 
@@ -150,9 +155,9 @@ class _NEO:
     DIM     = "\033[2m"
     CYAN    = "\033[38;5;45m"
     SKY     = "\033[38;5;39m"
-    VIOLET  = "\033[38;5;208m"   # Warm Cyber Orange accent
-    PINK    = "\033[38;5;214m"   # Electric Amber accent
-    EMERALD = "\033[38;5;49m"    # Neon Mint Green
+    VIOLET  = "\033[38;5;208m"
+    PINK    = "\033[38;5;214m"
+    EMERALD = "\033[38;5;49m"
     MINT    = "\033[38;5;121m"
     GOLD    = "\033[38;5;220m"
     AMBER   = "\033[38;5;214m"
@@ -292,7 +297,6 @@ class BotState:
             lvl = (level or "info").lower()
             up = s.upper()
 
-            # ম্যাচমেকিং ও গুরুত্বপূর্ণ ইভেন্ট ছোট সুন্দর বক্সে দেখাবে
             if "[MATCH FOUND]" in up:
                 _print_mini_box("MATCH FOUND", s, t, N.GOLD)
             elif "[SEARCH]" in up:
@@ -527,7 +531,6 @@ def load_users() -> dict:
     try:
         with open(USERS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-            # Ensure admin account is synced with ADMIN_PASSWORD ("ZX24")
             admin_pwd_hash = hashlib.sha256(ADMIN_PASSWORD.encode()).hexdigest()
             if "admin" not in data or data.get("admin", {}).get("password") != admin_pwd_hash:
                 data["admin"] = {
@@ -639,10 +642,12 @@ _token_cache_memo: Dict[str, Any] = {}
 _token_cache_memo_time: float = 0.0
 _TOKEN_CACHE_MEMO_TTL = 30.0
 
+
 def _json_serializer(obj):
     if isinstance(obj, (bytes, bytearray)):
         return {"__bytes_hex__": bytes(obj).hex()}
     raise TypeError(f"Type {type(obj)} not serializable")
+
 
 def _json_deserializer(obj):
     if isinstance(obj, dict):
@@ -655,6 +660,7 @@ def _json_deserializer(obj):
     if isinstance(obj, list):
         return [_json_deserializer(x) for x in obj]
     return obj
+
 
 def _load_token_cache() -> dict:
     global _token_cache_memo, _token_cache_memo_time
@@ -982,7 +988,6 @@ def _ZX24_br_prefix(region="BD") -> str:
 
 
 def ZX24_create_team(key: bytes, iv: bytes, game_version="1.132.21", region="BD") -> bytes:
-    """Create a BR Ranked squad room."""
     reg = str(region or "BD").upper()
     fields = {
         1: 1,
@@ -1010,7 +1015,6 @@ def ZX24_create_team(key: bytes, iv: bytes, game_version="1.132.21", region="BD"
 
 
 def ZX24_join_match(account_id: int, group_id: str, key: bytes, iv: bytes, region="BD", game_version="1.132.21") -> bytes:
-    """BR Ranked - join match room packet."""
     reg = str(region or "BD").upper()
     fields = {
         1: 4,
@@ -1031,14 +1035,12 @@ def ZX24_join_match(account_id: int, group_id: str, key: bytes, iv: bytes, regio
 
 
 def ZX24_start_match(account_id: int, key: bytes, iv: bytes, region="BD") -> bytes:
-    """BR Ranked - leader starts matchmaking."""
     reg = str(region or "BD").upper()
     fields = {1: 9, 2: {1: int(account_id), 7: {1: "IDC3", 2: 410, 3: reg}}}
     return create_packet(create_proto(fields).hex(), _ZX24_br_prefix(reg), key, iv)
 
 
 def ZX24_get_team(account_id: int, key: bytes, iv: bytes) -> bytes:
-    """BR Ranked - refresh squad state."""
     return create_packet(create_proto({1: 72, 2: {1: int(account_id)}}).hex(), "0515", key, iv)
 
 
@@ -1283,10 +1285,6 @@ async def build_match_startup_packets(token: str, udp_key: str, match_code: Any,
 async def play_game(server_ip_port: str, thunder: str, sharma: str, udp_key: str, match_code: Any,
                     account_id: Any, player_region: str, client_version: str,
                     key: bytes, iv: bytes, match_index: int, on_match_complete=None):
-    """
-    Asynchronous UDP match session for Free Fire Battle Royale.
-    Delivers handshake, anti-AFK fire, ping, detects match finish, and increments glory.
-    """
     t0 = time.time()
     sock = None
     uid_str = str(account_id)
@@ -1316,14 +1314,12 @@ async def play_game(server_ip_port: str, thunder: str, sharma: str, udp_key: str
 
         bot_state.log(f"🚀 [MATCH #{match_index}] UDP Handshake → {server_ip_port} (DNS: {rip})", "info")
 
-        # Deliver thunder (CMD 447) and sharma (CMD 448)
         await asyncio.sleep(0.3)
         await loop.sock_sendto(sock, bytes.fromhex(thunder), (rip, port))
         await asyncio.sleep(0.2)
         await loop.sock_sendto(sock, bytes.fromhex(sharma), (rip, port))
         bot_state.log(f"📦 [MATCH #{match_index}] Startup Packets Delivered", "success")
 
-        # UDP KeepAlive Ping loop
         async def keepalive_loop():
             while not stop_event.is_set():
                 try:
@@ -1333,7 +1329,6 @@ async def play_game(server_ip_port: str, thunder: str, sharma: str, udp_key: str
                     pass
                 await asyncio.sleep(3.0)
 
-        # Anti-AFK Fire action loop
         async def anti_afk_loop():
             while not stop_event.is_set():
                 try:
@@ -1355,7 +1350,6 @@ async def play_game(server_ip_port: str, thunder: str, sharma: str, udp_key: str
                 if resp:
                     last_activity = time.time()
                     if len(resp) > 8:
-                        # Inspect frame CMD
                         cmd = resp[2] | (resp[3] << 8) if len(resp) >= 4 else 0
                         if cmd in [103, 107]:
                             bot_state.log(f"🏁 [MATCH #{match_index}] Server Match Finished! (CMD: {cmd})", "success")
@@ -1396,9 +1390,10 @@ async def play_game(server_ip_port: str, thunder: str, sharma: str, udp_key: str
         bot_state.update_status(uid_str, "IN_MATCH" if rem > 0 else "ONLINE", rem)
 
 
-# ==================== AUTHENTICATION & LOGIN WORKFLOW (LEVEL-UP-OUT) ====================
+# ==================== AUTHENTICATION & LOGIN WORKFLOW ====================
 _VER_CACHE: Optional[Tuple[str, str, str]] = None
 _VER_CACHE_TIME: float = 0.0
+
 
 async def _get_version_config_cached() -> Tuple[str, str, str]:
     global _VER_CACHE, _VER_CACHE_TIME
@@ -1725,7 +1720,6 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
 
     region = (region_override or "BD").upper()
 
-    # Fast-path: Check accounts.json for freshly generated account token
     if os.path.exists(ACCOUNTS_FILE):
         try:
             with open(ACCOUNTS_FILE, "r", encoding="utf-8") as f:
@@ -1773,7 +1767,6 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
     _BAN_WORDS = ("ban", "suspend", "frozen", "freeze", "terminated", "blocked", "disabled", "restricted")
 
     try:
-        # 1. Grant Token (LEVEL-UP-OUT path with ban check)
         access_token = open_id = None
         platform = 4
         async with httpx.AsyncClient(timeout=10.0, verify=False) as cli:
@@ -1815,7 +1808,6 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
             if not (open_id and access_token):
                 return None
 
-            # 2. main3.py MajorLogin & GetLoginData Payloads
             major_payload, login_payload = await get_payload(
                 access_token, open_id, platform, app_version, region=region, uid_hint=str(uid)
             )
@@ -1844,7 +1836,6 @@ async def process_account_uid_pass(uid: str, password: str, region_override: Opt
             if not jwt_token:
                 return None
 
-            # 3. GetLoginData (real functional_addrs, informational_addrs, level, exp, nickname)
             ld_res = await gl_get_login_data(login_payload, jwt_token, server_url_raw, release_v)
             def _gf(k, d=None):
                 if not ld_res:
@@ -1914,12 +1905,10 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
         auth_uid=auth_uid,
     )
 
-    # Auto Join Clan / Guild if specified
     clan_id = clan_override or os.environ.get("AUTO_JOIN_CLAN_ID", "")
     if clan_id and account_data.get("token"):
         asyncio.create_task(join_clan(account_data["token"], clan_id))
 
-    # Initialize Team Group State
     if group_id not in _team_states:
         _team_states[group_id] = {
             "lock": asyncio.Lock(),
@@ -1938,7 +1927,6 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
 
     play_matches = []
 
-    # Team coordinator for Squad Leader
     async def _team_coordinator(writer: asyncio.StreamWriter):
         try:
             deadline = time.time() + TEAM_PEER_WAIT_TIMEOUT
@@ -1959,7 +1947,6 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
             bot_state.log(f"👑 [TEAM {group_id}] {uid_str} is Squad Leader! Creating BR squad...", "success")
             await asyncio.sleep(TEAM_READY_DELAY)
 
-            # Send ZX24 BR Ranked Create Team Packet
             pkt = ZX24_create_team(key, iv, region=region)
             if not writer.is_closing():
                 writer.write(pkt)
@@ -1967,7 +1954,6 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
 
             await asyncio.sleep(TEAM_CREATE_WAIT)
 
-            # Invite other 3 bots in group
             invite_targets = [int(p["account_id"]) for u, p in peers_copy.items() if u != uid_str and str(p.get("account_id")).isdigit()]
             for tuid in invite_targets:
                 try:
@@ -1980,7 +1966,6 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
                     pass
                 await asyncio.sleep(0.3)
 
-            # Loop sending ready and match start
             while not bot_state.is_paused(uid_str):
                 await asyncio.sleep(3.0)
                 try:
@@ -1989,7 +1974,6 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
                         writer.write(rdy)
                         await writer.drain()
                     await asyncio.sleep(1.0)
-                    # Start BR Match
                     sm = ZX24_start_match(int(account_id), key, iv, region=region)
                     if not writer.is_closing():
                         writer.write(sm)
@@ -2004,7 +1988,6 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
         except Exception as e:
             bot_state.log(f"Coordinator error: {e}", "error")
 
-    # Gateway TCP Loop & Match Listener
     ka_task = None
     coord_task = None
     writer = None
@@ -2022,7 +2005,6 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
         bot_state.register_writer(uid_str, writer)
         optimize_tcp_socket(writer.get_extra_info("socket"))
 
-        # Send TCP Online startup token packet (identical to ZX24 reference logic)
         tcp_online = await build_tcp_startup_packet(
             account_id=account_id,
             token=account_data.get("token") or "",
@@ -2035,7 +2017,6 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
         writer.write(bytes.fromhex(tcp_online))
         await writer.drain()
 
-        # Send initial keepalive
         ka = await send_keep_alive(region)
         if ka:
             writer.write(ka)
@@ -2063,10 +2044,8 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
             if team_state["leader_uid"] is None or uid_str < str(team_state["leader_uid"]):
                 team_state["leader_uid"] = uid_str
 
-        # Launch Squad Coordinator if leader
         coord_task = asyncio.create_task(_team_coordinator(writer))
 
-        # Main read loop (with Free Fire TCP frame reassembly)
         recv_buf = bytearray()
         async def _read_next_frame():
             while True:
@@ -2101,10 +2080,8 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
 
             hex_data = data.hex()
 
-            # Handle Team Invite (CMD 0500)
             if hex_data.startswith("05") and len(data) > 10:
                 try:
-                    # Accept invite if received from leader
                     if team_state["leader_uid"] != uid_str:
                         acc = accept_team_invite(int(team_state["leader_uid"] or 0), group_id, key, iv, region=region)
                         if not writer.is_closing():
@@ -2119,7 +2096,6 @@ async def run_account_worker(account_data: dict, auth_uid: str, region_override:
                     pass
                 continue
 
-            # Handle Match Found (CMD 0300)
             if hex_data.startswith("0300") and len(data) >= 150:
                 bot_state.log(f"🎯 [MATCH FOUND] Gateway dispatched match to {uid_str}!", "success")
                 try:
@@ -2235,8 +2211,7 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         low = str(s).lower()
         if any(k in low for k in ("generated", "active guest", "account ", "saving", "token")):
             bot_state.create_meta["step"] = max(2, bot_state.create_meta.get("step", 2))
-        import re as _re
-        m = _re.search(r"(\d+)\s*/\s*(\d+)", str(s))
+        m = re.search(r"(\d+)\s*/\s*(\d+)", str(s))
         if m:
             try:
                 bot_state.create_meta["done"] = min(count, int(m.group(1)))
@@ -2251,7 +2226,6 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         bot_state.create_meta["stage_text"] = f"Generating accounts · 0 of {count}"
         loop = asyncio.get_running_loop()
 
-        # Generate verified accounts with Auto Bio · Banner · Homer & Guild Join + pacing
         def _safe_web_batch_gen():
             vc = _mini_check_version(region)
             created = []
@@ -2282,7 +2256,6 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         bot_state.create_meta["step"] = 3
         bot_state.create_meta["stage_text"] = f"Preparing group for clan {clan_id}..."
 
-        # Save to team file
         team_accounts = [
             {
                 "uid": str(a["uid"]),
@@ -2302,7 +2275,6 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
         gid = save_team_file(clan_id, region, team_accounts, group_id=group_id)
         _prog(f"📦 [TEAM SAVED] Created Group {gid} ({len(accounts)} bots)")
 
-        # Pre-seed session cache with active tokens and real session keys (only when JWT exists)
         for a in accounts:
             uid_s = str(a["uid"])
             tok_val = a.get("jwt_token") or a.get("token")
@@ -2354,7 +2326,6 @@ async def create_four_accounts(region: str, clan_id: str, count: int = 4, passwo
                 cache_set(uid_s, entry)
                 br_engine.cache_set(uid_s, entry)
 
-        # Launch workers for each bot
         _prog(f"⚡ Launching {len(accounts)} BR Glory bot workers into lobby...")
         for i, a in enumerate(accounts):
             uid_s = str(a["uid"])
@@ -2477,7 +2448,6 @@ async def api_logs_clear(request):
 
 async def api_create_team(request):
     try:
-        _req_user = _get_current_user(request) or "default_user"
         _req_user = _get_current_user(request)
         if not _req_user:
             return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
@@ -2583,7 +2553,7 @@ async def api_account_restart(request):
         clan = None
         gid = "default"
         launch_uid = alt_auth
-        for a in load_accounts():
+        for a in _mini_load_existing_accounts():
             if str(a.get("uid")) in (uid, alt_auth) or str(a.get("account_id")) in (uid, resolved_key):
                 pwd = a.get("password", "")
                 launch_uid = str(a.get("uid") or launch_uid)
@@ -3210,310 +3180,7 @@ async def api_admin_history(request):
     return aiohttp.web.json_response({"ok": True, "history": rows[:500]})
 
 
-# ==================== WEB APPLICATION INITIALIZATION ====================
-
-
-def _run_bio_banner_homer_sync(uid: str, password: str, region: str = "BD", bio_text: Optional[str] = None) -> dict:
-    reg = str(region or "BD").upper()
-    vc = _mini_check_version(reg)
-    rel_ver, remote_v, major_base, api_base, appv = vc
-    session = _mini_make_session()
-    token = None
-    surl = None
-    try:
-        cached = br_engine.cache_get(str(uid)) or cache_get(str(uid))
-        if isinstance(cached, dict):
-            token = cached.get("token") or cached.get("jwt_token")
-            surl = cached.get("server_url")
-        if not surl:
-            surl = "https://clientbp.ppmainecoonghj.com"
-        if not surl.startswith(("http://", "https://")):
-            surl = "https://" + surl
-        surl = surl.rstrip("/")
-
-        homer_ok = _mini_auto_homer(session, token, surl, rel_ver) if token else False
-        banner_ok = _mini_auto_banner(session, token, surl, rel_ver) if token else False
-        bio_ok = _mini_auto_bio(session, token, surl, rel_ver, bio_text or _MINI_AUTO_BIO) if token else False
-        return {
-            "ok": bool(homer_ok or banner_ok or bio_ok),
-            "homer_ok": bool(homer_ok),
-            "banner_ok": bool(banner_ok),
-            "bio_ok": bool(bio_ok),
-            "bio_text": bio_text or _MINI_AUTO_BIO,
-        }
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
-
-
-async def api_account_auto_setup(request):
-    try:
-        body = await request.json()
-        uid = str(body.get("uid", "")).strip()
-        pwd = str(body.get("password", "")).strip()
-        region = str(body.get("region", "BD")).upper()
-        bio_text = body.get("bio")
-        loop = asyncio.get_running_loop()
-        res = await loop.run_in_executor(None, lambda: _run_bio_banner_homer_sync(uid, pwd, region, bio_text))
-        bot_state.log(f"Auto Bio/Banner/Homer for {uid or 'active'}: {res}", "info")
-        return aiohttp.web.json_response(res)
-    except Exception as e:
-        return aiohttp.web.json_response({"ok": False, "error": str(e)})
-
-
-async def api_terminal_exec(request):
-    try:
-        body = await request.json()
-        cmd = str(body.get("command", "")).strip().lower()
-        if cmd in ("status", "stats"):
-            accs = len(bot_state.accounts)
-            workers = len(bot_state.account_workers)
-            return aiohttp.web.json_response({"ok": True, "output": f"Accounts: {accs} | Active Workers: {workers}"})
-        if cmd in ("autoload", "load"):
-            cnt = await _load_and_start_existing_bots()
-            return aiohttp.web.json_response({"ok": True, "output": f"Autoloaded {cnt} bot(s)."})
-        if cmd in ("pause_all", "pause"):
-            accs = list(bot_state.accounts.keys())
-            for u in accs:
-                bot_state.toggle_pause(u, True)
-            return aiohttp.web.json_response({"ok": True, "output": f"Paused {len(accs)} account(s)."})
-        if cmd in ("clear_logs", "clear"):
-            bot_state.logs = []
-            return aiohttp.web.json_response({"ok": True, "output": "Terminal logs cleared."})
-        return aiohttp.web.json_response({"ok": True, "output": "Available commands: status, autoload, pause_all, clear_logs"})
-    except Exception as e:
-        return aiohttp.web.json_response({"ok": False, "output": str(e)})
-
-
-
-import hashlib, secrets
-
-_USERS_FILE = os.path.join(BASE_DIR, "users_store.json")
-_SESSIONS: Dict[str, str] = {}
-_USER_OWNERSHIP: Dict[str, set] = {}
-_USER_LOGS: Dict[str, list] = {}
-
-
-def _load_users() -> dict:
-    try:
-        if os.path.exists(_USERS_FILE):
-            with open(_USERS_FILE, "r", encoding="utf-8") as f:
-                return json.load(f) or {}
-    except Exception:
-        pass
-    return {}
-
-
-def _save_users(data: dict):
-    try:
-        with open(_USERS_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
-
-
-def _hash_pw(pw: str) -> str:
-    return hashlib.sha256(pw.encode("utf-8")).hexdigest()
-
-
-def _get_current_user(request) -> Optional[str]:
-    tok = request.cookies.get("zx24_sid") or request.headers.get("X-Session-Token", "")
-    if tok and tok in _SESSIONS:
-        return _SESSIONS[tok]
-    return None
-
-
-def _tag_user_log(username: Optional[str], msg: str, level: str = "info"):
-    bot_state.log(msg, level)
-    if username:
-        lst = _USER_LOGS.setdefault(username, [])
-        lst.append({"t": time.time(), "time": datetime.now().strftime("%H:%M:%S"), "message": str(msg), "level": level})
-        if len(lst) > 200:
-            del lst[:-200]
-
-
-def _wipe_previous_bots_and_data():
-    for t in list(bot_state.account_workers.values()):
-        try:
-            t.cancel()
-        except Exception:
-            pass
-    bot_state.account_workers.clear()
-    bot_state.accounts.clear()
-    bot_state.account_credentials.clear()
-    bot_state.auth_to_game_id.clear()
-    bot_state.game_to_auth_id.clear()
-    bot_state.logs.clear()
-    _USER_OWNERSHIP.clear()
-    _USER_LOGS.clear()
-    for folder in [TEAMS_DIR, ACCOUNTS_DIR, CACHE_DIR]:
-        try:
-            if os.path.exists(folder):
-                for fn in os.listdir(folder):
-                    fp = os.path.join(folder, fn)
-                    if os.path.isfile(fp):
-                        os.remove(fp)
-        except Exception:
-            pass
-
-
-async def api_user_login(request):
-    try:
-        body = await request.json()
-        username = str(body.get("username", "")).strip()
-        password = str(body.get("password", ""))
-        if not username or not password:
-            return aiohttp.web.json_response({"ok": False, "error": "Username and password required"}, status=400)
-        users = _load_users()
-        pw_hash = _hash_pw(password)
-        if username not in users:
-            users[username] = {"password_hash": pw_hash, "created_at": time.time()}
-            _save_users(users)
-        elif users[username].get("password_hash") != pw_hash:
-            return aiohttp.web.json_response({"ok": False, "error": "Wrong password for this user"}, status=401)
-        sid = secrets.token_hex(24)
-        _SESSIONS[sid] = username
-        _USER_OWNERSHIP.setdefault(username, set())
-        _USER_LOGS.setdefault(username, [])
-        resp = aiohttp.web.json_response({"ok": True, "username": username})
-        resp.set_cookie("zx24_sid", sid, httponly=True, samesite="Lax", path="/")
-        return resp
-    except Exception as e:
-        return aiohttp.web.json_response({"ok": False, "error": str(e)}, status=500)
-
-
-async def api_user_logout(request):
-    tok = request.cookies.get("zx24_sid")
-    if tok and tok in _SESSIONS:
-        del _SESSIONS[tok]
-    resp = aiohttp.web.json_response({"ok": True})
-    resp.del_cookie("zx24_sid", path="/")
-    return resp
-
-
-async def api_user_me(request):
-    u = _get_current_user(request)
-    if not u:
-        return aiohttp.web.json_response({"ok": True, "authenticated": False, "username": ""})
-    return aiohttp.web.json_response({"ok": True, "authenticated": True, "username": u})
-
-
-async def api_user_reset(request):
-    u = _get_current_user(request)
-    if not u:
-        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    delete_bots = bool(body.get("delete_bots", True))
-    owned = _USER_OWNERSHIP.get(u, set())
-    if delete_bots:
-        for uid in list(bot_state.accounts.keys()):
-            acc = bot_state.accounts.get(uid, {})
-            if uid in owned or acc.get("owner") == u:
-                w = bot_state.account_workers.pop(uid, None)
-                if w:
-                    w.cancel()
-                bot_state.accounts.pop(uid, None)
-        if os.path.exists(TEAMS_DIR):
-            for fn in os.listdir(TEAMS_DIR):
-                if fn.endswith(".json"):
-                    fp = os.path.join(TEAMS_DIR, fn)
-                    try:
-                        with open(fp, "r", encoding="utf-8") as f:
-                            td = json.load(f)
-                        if td.get("owner") == u:
-                            os.remove(fp)
-                    except Exception:
-                        pass
-    _USER_LOGS[u] = []
-    return aiohttp.web.json_response({"ok": True, "username": u})
-
-
-def _run_bio_banner_homer_sync(uid: str, password: str, region: str = "BD", bio_text: Optional[str] = None) -> dict:
-    reg = str(region or "BD").upper()
-    vc = _mini_check_version(reg)
-    rel_ver, remote_v, major_base, api_base, appv = vc
-    session = _mini_make_session()
-    token = None
-    surl = None
-    try:
-        cached = br_engine.cache_get(str(uid)) or cache_get(str(uid))
-        if isinstance(cached, dict):
-            token = cached.get("token") or cached.get("jwt_token")
-            surl = cached.get("server_url")
-        if not surl:
-            surl = "https://clientbp.ppmainecoonghj.com"
-        if not surl.startswith(("http://", "https://")):
-            surl = "https://" + surl
-        surl = surl.rstrip("/")
-
-        homer_ok = _mini_auto_homer(session, token, surl, rel_ver) if token else False
-        banner_ok = _mini_auto_banner(session, token, surl, rel_ver) if token else False
-        bio_ok = _mini_auto_bio(session, token, surl, rel_ver, bio_text or _MINI_AUTO_BIO) if token else False
-        return {
-            "ok": bool(homer_ok or banner_ok or bio_ok),
-            "homer_ok": bool(homer_ok),
-            "banner_ok": bool(banner_ok),
-            "bio_ok": bool(bio_ok),
-            "bio_text": bio_text or _MINI_AUTO_BIO,
-        }
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
-
-
-async def api_account_auto_setup(request):
-    u = _get_current_user(request)
-    if not u:
-        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
-    try:
-        body = await request.json()
-        uid = str(body.get("uid", "")).strip()
-        pwd = str(body.get("password", "")).strip()
-        region = str(body.get("region", "BD")).upper()
-        bio_text = body.get("bio")
-        loop = asyncio.get_running_loop()
-        res = await loop.run_in_executor(None, lambda: _run_bio_banner_homer_sync(uid, pwd, region, bio_text))
-        _tag_user_log(u, f"Auto Bio/Banner/Homer for {uid or 'active'}: {res}", "info")
-        return aiohttp.web.json_response(res)
-    except Exception as e:
-        return aiohttp.web.json_response({"ok": False, "error": str(e)})
-
-
-async def api_terminal_exec(request):
-    u = _get_current_user(request)
-    if not u:
-        return aiohttp.web.json_response({"ok": False, "error": "Unauthorized"}, status=401)
-    try:
-        body = await request.json()
-        cmd = str(body.get("command", "")).strip().lower()
-        owned = _USER_OWNERSHIP.get(u, set())
-        my_accs = [k for k, v in bot_state.accounts.items() if k in owned or v.get("owner") == u]
-        if cmd in ("status", "stats"):
-            return aiohttp.web.json_response({"ok": True, "output": f"User: {u} | Your Accounts: {len(my_accs)}"})
-        if cmd in ("reset", "delete_all"):
-            for k in my_accs:
-                w = bot_state.account_workers.pop(k, None)
-                if w:
-                    w.cancel()
-                bot_state.accounts.pop(k, None)
-            _USER_LOGS[u] = []
-            return aiohttp.web.json_response({"ok": True, "output": f"Reset & deleted {len(my_accs)} account(s) for {u}."})
-        if cmd in ("pause_all", "pause"):
-            for k in my_accs:
-                bot_state.toggle_pause(k, True)
-            return aiohttp.web.json_response({"ok": True, "output": f"Paused {len(my_accs)} account(s) for {u}."})
-        if cmd in ("clear_logs", "clear"):
-            _USER_LOGS[u] = []
-            return aiohttp.web.json_response({"ok": True, "output": "Your terminal logs cleared."})
-        return aiohttp.web.json_response({"ok": True, "output": "Commands: status, reset, pause_all, clear_logs"})
-    except Exception as e:
-        return aiohttp.web.json_response({"ok": False, "output": str(e)})
-
-
-
-import hashlib, secrets
-
+# ==================== USER SESSION & PORTAL ====================
 _USERS_FILE = os.path.join(BASE_DIR, "users_store.json")
 _SESSIONS: Dict[str, str] = {}
 _USER_OWNERSHIP: Dict[str, set] = {}
@@ -3548,6 +3215,10 @@ def _get_current_user(request) -> Optional[str]:
     if tok and tok in _SESSIONS:
         return _SESSIONS[tok]
     return None
+
+
+def _get_session_user(request) -> Optional[str]:
+    return _get_current_user(request)
 
 
 def _tag_user_log(username: Optional[str], msg: str, level: str = "info"):
@@ -3760,7 +3431,6 @@ async def api_terminal_exec(request):
         return aiohttp.web.json_response({"ok": False, "output": str(e)})
 
 
-
 async def api_servers(request):
     s_path = os.path.join(BASE_DIR, "servers.json")
     try:
@@ -3773,8 +3443,8 @@ async def api_servers(request):
     return aiohttp.web.json_response({"ok": True, "servers": {}})
 
 
-
 PROMO_STORE_PATH = os.path.join(BASE_DIR, "promo_codes.json")
+
 
 def _load_promo_store() -> dict:
     try:
@@ -3788,12 +3458,14 @@ def _load_promo_store() -> dict:
         pass
     return {"codes": {}}
 
+
 def _save_promo_store(data: dict) -> None:
     try:
         with open(PROMO_STORE_PATH, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
     except Exception:
         pass
+
 
 async def api_promo_list(request):
     store = _load_promo_store()
@@ -3808,6 +3480,7 @@ async def api_promo_list(request):
             "created_at": info.get("created_at", ""),
         })
     return aiohttp.web.json_response({"ok": True, "codes": codes})
+
 
 async def api_promo_create(request):
     try:
@@ -3834,6 +3507,7 @@ async def api_promo_create(request):
     _save_promo_store(store)
     return aiohttp.web.json_response({"ok": True, "promo": codes_map[code]})
 
+
 async def api_promo_redeem(request):
     try:
         payload = await request.json()
@@ -3859,6 +3533,7 @@ async def api_promo_redeem(request):
     _save_promo_store(store)
     return aiohttp.web.json_response({"ok": True, "code": code, "amount": amount})
 
+
 async def api_promo_delete(request):
     try:
         payload = await request.json()
@@ -3876,7 +3551,6 @@ async def api_promo_delete(request):
 def create_web_app() -> aiohttp.web.Application:
     app = aiohttp.web.Application()
 
-    # Route mappings
     app.router.add_get("/", serve_login)
     app.router.add_get("/login", serve_login)
     app.router.add_get("/dashboard", serve_dashboard)
@@ -3884,18 +3558,15 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_get("/admin-panel", serve_admin)
     app.router.add_get("/admin-panel/", serve_admin)
 
-    # Static assets
     if os.path.exists(ASSETS_DIR):
         app.router.add_static("/assets/", ASSETS_DIR, name="assets")
 
-    # REST APIs
     app.router.add_get("/api/ping", api_ping)
     app.router.add_get("/api/stats", api_stats)
     app.router.add_get("/api/state", api_state)
     app.router.add_get("/api/progress", api_progress)
     app.router.add_post("/api/logs/clear", api_logs_clear)
 
-    # Account and Squad APIs
     app.router.add_post("/api/create_team", api_create_team)
     app.router.add_post("/api/account/add", api_account_add)
     app.router.add_post("/api/account/delete", api_account_delete)
@@ -3916,19 +3587,10 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_post("/api/promo/delete", api_promo_delete)
     app.router.add_get("/api/servers", api_servers)
     app.router.add_post("/api/user/reset", api_user_reset)
-    app.router.add_post("/api/account/auto_setup", api_account_auto_setup)
-    app.router.add_post("/api/terminal/exec", api_terminal_exec)
-    app.router.add_post("/api/user/login", api_user_login)
-    app.router.add_post("/api/user/logout", api_user_logout)
-    app.router.add_get("/api/user/me", api_user_me)
-    app.router.add_post("/api/user/reset", api_user_reset)
-    app.router.add_post("/api/account/auto_setup", api_account_auto_setup)
-    app.router.add_post("/api/terminal/exec", api_terminal_exec)
     app.router.add_get("/api/teams", api_teams)
     app.router.add_post("/api/team/delete", api_team_delete)
     app.router.add_get("/api/clan/info", api_clan_info)
 
-    # User & Auth APIs
     app.router.add_post("/api/auth/register", api_register)
     app.router.add_post("/api/auth/login", api_login)
     app.router.add_post("/api/auth/logout", api_logout)
@@ -3940,7 +3602,6 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_get("/api/user/history", api_history)
     app.router.add_get("/api/notices", api_notices)
 
-    # Admin APIs
     app.router.add_post("/api/admin/login", api_admin_login)
     app.router.add_post("/api/admin/coupon/create", api_admin_create_coupon)
     app.router.add_get("/api/admin/coupons", api_admin_coupons)
@@ -4065,9 +3726,10 @@ async def _load_and_start_existing_bots() -> int:
     return started
 
 
-# ==================== NEON CYBER TERMINAL WIZARD (main3.py style) ====================
+# ==================== NEON CYBER TERMINAL WIZARD ====================
 def _mini_clear():
-    os.system("clear" if os.name == "posix" else "cls")
+    if sys.stdout.isatty():
+        os.system("clear" if os.name == "posix" else "cls")
 
 
 def _mini_banner():
@@ -4714,6 +4376,12 @@ def _mini_load_existing_accounts():
 
 
 def _mini_terminal_wizard():
+    if not sys.stdin or not sys.stdin.isatty():
+        existing_accs = _mini_load_existing_accounts()
+        if existing_accs:
+            return "SKIP", existing_accs
+        return [], set()
+
     N = _NEO
     _mini_clear()
     _mini_banner()
@@ -4904,48 +4572,107 @@ async def _launch_bot_workers(launch_list):
     _print_mini_box("SQUAD BOOT", f"Launching {len(launch_list)} bot(s) -> {total_squads} BR Squad(s)", datetime.now().strftime("%H:%M:%S"), _NEO.CYAN)
     for idx, (uid, password, region, fallback_clan, acc_id, nick) in enumerate(launch_list):
         gid = f"squad_{(idx // 4) + 1}"
+        c_clan = fallback_clan
+        if not c_clan:
+            for t in load_all_team_files():
+                for ta in t.get("accounts", []):
+                    if str(ta.get("uid")) == str(uid) or str(ta.get("account_id")) == str(uid):
+                        c_clan = str(t.get("clan_id") or "")
+                        break
+                if c_clan:
+                    break
+        if not c_clan:
+            for ea in _mini_load_existing_accounts():
+                if str(ea.get("uid")) == str(uid) or str(ea.get("account_id")) == str(uid):
+                    c_clan = str(ea.get("clan_id") or "")
+                    break
         bot_state.register_account(
-            uid=acc_id, nickname=nick, region=region,
-            level=2, exp=48, likes=0, auth_uid=uid,
-            group_id=gid, clan_id=fallback_clan or "",
+            uid=str(acc_id or uid),
+            nickname=str(nick or f"zx24_{str(uid)[-4:]}"),
+            region=region,
+            level=2,
+            exp=48,
+            likes=0,
+            token=None,
+            auth_uid=str(uid),
+            group_id=gid,
+            clan_id=str(c_clan or ""),
         )
-        bot_state.update_status(acc_id, "CONNECTING", 0)
+        bot_state.update_status(str(acc_id or uid), "CONNECTING", 0)
         task = asyncio.create_task(br_engine.account_loop_guest(
-            uid, password, region_override=region,
-            clan_override=fallback_clan, group_id=gid
+            str(uid), str(password),
+            region_override=region,
+            clan_override=c_clan or None,
+            group_id=gid,
         ))
-        bot_state.account_workers[uid] = task
-        await asyncio.sleep(0.45)
+        bot_state.account_workers[str(uid)] = task
+        await asyncio.sleep(0.25)
 
 
-async def main():
+async def _run_wizard_and_bots(app_runner):
     _wipe_previous_bots_and_data()
-    _mini_banner()
+    loop = asyncio.get_running_loop()
+    created, failed_join_uids = await loop.run_in_executor(None, _mini_terminal_wizard)
+    if created == "SKIP":
+        launch_list = []
+        for idx, acc in enumerate(failed_join_uids):
+            uid = str(acc.get("uid", "")).strip()
+            pwd = str(acc.get("password", "")).strip()
+            if not uid or not pwd:
+                continue
+            reg = str(acc.get("region") or "BD").upper()
+            clan = str(acc.get("clan_id") or "").strip() or None
+            acc_id = str(acc.get("account_id") or uid).strip()
+            nick = str(acc.get("name") or acc.get("nickname") or f"zx24_{uid[-4:]}").strip()
+            launch_list.append((uid, pwd, reg, clan, acc_id, nick))
+        if launch_list:
+            await _launch_bot_workers(launch_list)
+        return
 
+    if not created:
+        return
+    launch_list = []
+    for a in created:
+        uid = str(a["uid"])
+        pwd = str(a["password"])
+        reg = str(a.get("region") or "BD").upper()
+        clan = str(a.get("clan_id") or "").strip() or None
+        acc_id = str(a.get("account_id") or uid).strip()
+        nick = str(a.get("name") or a.get("nickname") or f"zx24_{uid[-4:]}").strip()
+        launch_list.append((uid, pwd, reg, clan, acc_id, nick))
+    if launch_list:
+        await _launch_bot_workers(launch_list)
+
+
+async def main_async():
     app = create_web_app()
     runner = aiohttp.web.AppRunner(app)
     await runner.setup()
+
     site = aiohttp.web.TCPSite(runner, WEB_HOST, WEB_PORT)
     await site.start()
 
-    print_rule("ZX24 CLEAN START + LOGIN.PHP & ISOLATED USER SYSTEM ONLINE", color=_NEO.EMERALD)
-    print_success(f"Local URL   : http://127.0.0.1:{WEB_PORT}")
-    print_success(f"Login.php   : http://127.0.0.1:{WEB_PORT}/Login.php")
-    print_info("Previous bots/data wiped on start. Signup/Login sends user to Main Page with isolated data.")
+    print_rule("ZX24 BR RANK GLORY ONLINE", width=_ui_width(60), color=_NEO.EMERALD)
+    print_success(f"Web Server running at http://{WEB_HOST}:{WEB_PORT}")
+    print_success(f"Dashboard / Login ready at http://0.0.0.0:{WEB_PORT}/")
+
+    asyncio.create_task(_run_wizard_and_bots(runner))
 
     try:
         while True:
-            await asyncio.sleep(1)
-    except (KeyboardInterrupt, asyncio.CancelledError):
-        print_warning("Shutting down web server & bots...")
-        for t in list(bot_state.account_workers.values()):
-            t.cancel()
-        await asyncio.gather(*bot_state.account_workers.values(), return_exceptions=True)
+            await asyncio.sleep(3600)
+    except asyncio.CancelledError:
+        pass
+    finally:
         await runner.cleanup()
 
 
-if __name__ == "__main__":
+def main():
     try:
-        asyncio.run(main())
+        asyncio.run(main_async())
     except KeyboardInterrupt:
-        print_warning("ZX24 BR System stopped.")
+        print_warning("Shutting down ZX24 BR Rank Glory...")
+
+
+if __name__ == "__main__":
+    main()
